@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ADSL • Universitetsvalg</title>
+  <style>
+    :root{--bg:#f6f7fb;--card:#fff;--accent:#4f46e5}
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial; margin:0; min-height:100vh; background:var(--bg); color:#111}
+    .wrap{max-width:880px;margin:28px auto;padding:20px}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(16,24,40,0.06)}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 14px;color:#4b5563}
+    .grid{display:grid;grid-template-columns:340px 1fr;gap:16px}
+
+    .uploader{border:2px dashed rgba(15,23,42,0.06);border-radius:10px;padding:12px;text-align:center;cursor:pointer}
+    .uploader.drag{background:#eef2ff;border-color:rgba(79,70,229,0.15)}
+    .uploader input{display:none}
+    .thumb{width:100%;height:220px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .thumb img{max-width:100%;max-height:100%;display:block}
+
+    .templates{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .template-item{width:48%;display:flex;gap:8px;align-items:center;padding:8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+    .template-item.selected{border-color:rgba(79,70,229,0.15);background:#fff}
+    .tpl-preview{width:64px;height:48px;border-radius:6px;flex-shrink:0;display:inline-block;background:#fff;box-shadow:0 2px 6px rgba(2,6,23,0.06);overflow:hidden}
+    .tpl-label{font-size:13px;color:#374151}
+
+    .actions{display:flex;gap:10px;margin-top:8px}
+    button{border:0;padding:10px 12px;border-radius:8px;cursor:pointer;background:var(--accent);color:white}
+    button.secondary{background:#e6e9f8;color:var(--accent);font-weight:600}
+    button:disabled{opacity:0.55;cursor:not-allowed}
+
+    .stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+    canvas{background:#fff;border-radius:8px;max-width:100%;box-shadow:0 8px 20px rgba(2,6,23,0.06)}
+    .hint{color:#6b7280;font-size:13px}
+
+    .small{font-size:13px;color:#6b7280;margin-top:10px}
+
+    @media (max-width:900px){.grid{grid-template-columns:1fr;} .thumb{height:180px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Støt ADSL til Aalborg Universitetsvalg</h1>
+      <p class="lead">Upload an image and choose one of the built-in frame templates. The template will be stretched to the edges of your photo.</p>
+
+      <div class="grid">
+        <div>
+          <div class="uploader" id="dropzone">
+            <input type="file" id="fileInput" accept="image/*" />
+            <div class="thumb" id="thumb">
+              <span id="thumbText">Vælg et profilbillede</span>
+              <img id="thumbImg" style="display:none" alt="preview" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <strong>Vælg en ramme</strong>
+            <div class="templates" id="templates"></div>
+          </div>
+
+          <div class="actions">
+            <button id="applyBtn" disabled>Generer</button>
+            <button id="downloadBtn" class="secondary" disabled>Download</button>
+          </div>
+
+          <div class="small">Tak for at støtte ADSL til univalg.</div>
+        </div>
+
+        <div class="stage">
+          <div style="width:100%;display:flex;align-items:center;justify-content:space-between">
+            <strong>Preview</strong>
+            <div class="hint">Rendered size limited for display</div>
+          </div>
+
+          <canvas id="canvas" width="640" height="400"></canvas>
+          <div class="small">If nothing shows, upload an image and select a frame.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const SVG_TEMPLATES = [
+      {
+        id: 'classic',
+        name: 'Blå Rund Personlig',
+        svg: `
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="borderGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3533cd;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#000000;stop-opacity:1" />
+    </linearGradient>
+    <path id="circlePath" d="M 7.5, 100 a 92.5,92.5 0 1,1 185,0 a 92.5,92.5 0 1,1 -185,0" />
+  </defs>
+
+  <!-- Ring using stroke - radius adjusted to touch edges -->
+  <circle cx="100" cy="100" r="92.5" fill="none" stroke="url(#borderGradient)" stroke-width="20" />
+
+  <!-- Text along the top of the path -->
+  <text fill="white" font-size="24" font-weight="bold" font-family="Arial, sans-serif">
+    <textPath href="#circlePath" startOffset="25%" text-anchor="middle">
+      Stem på Kresten
+    </textPath>
+  </text>
+</svg>
+	      `
+      },
+      {
+        id: 'gold',
+        name: 'Grøn Rund Personlig',
+        svg: `
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="borderGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#226214;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#000000;stop-opacity:1" />
+    </linearGradient>
+    <path id="circlePath" d="M 17.5, 100 a 82.5,82.5 0 1,1 165,0 a 82.5,82.5 0 1,1 -165,0" />
+  </defs>
+  <!-- Ring using stroke - radius adjusted to touch edges -->
+  <circle cx="100" cy="100" r="92.5" fill="none" stroke="url(#borderGradient)" stroke-width="25" />
+  <!-- Text along the top of the path -->
+  <text fill="white" font-size="24" font-weight="bold" font-family="Arial, sans-serif">
+    <textPath href="#circlePath" startOffset="25%" text-anchor="middle">
+      Stem på Kresten
+    </textPath>
+  </text>
+</svg>
+`
+      },
+      {
+        id: 'gradient',
+        name: 'Gradient Border',
+        svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'>
+          <defs>
+            <linearGradient id='grad' x1='0%' y1='0%' x2='100%' y2='100%'>
+              <stop offset='0%' style='stop-color:#4f46e5;stop-opacity:1'/>
+              <stop offset='100%' style='stop-color:#06b6d4;stop-opacity:1'/>
+            </linearGradient>
+          </defs>
+          <rect width='1000' height='1000' fill='url(#grad)'/>
+          <rect x='80' y='80' width='840' height='840' fill='transparent'/>
+        </svg>`
+      },
+      {
+        id: 'rounded',
+        name: 'Rounded White Frame',
+        svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'>
+          <rect width='1000' height='1000' rx='80' ry='80' fill='white' stroke='gray' stroke-width='4'/>
+          <rect x='100' y='100' width='800' height='800' rx='40' ry='40' fill='transparent'/>
+        </svg>`
+      }
+    ];
+
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('dropzone');
+    const thumbImg = document.getElementById('thumbImg');
+    const thumbText = document.getElementById('thumbText');
+    const templatesDiv = document.getElementById('templates');
+    const applyBtn = document.getElementById('applyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let currentImage = null;
+    let selectedTemplateId = null;
+
+    SVG_TEMPLATES.forEach(t => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'template-item';
+      wrapper.dataset.id = t.id;
+      const prev = document.createElement('div');
+      prev.className = 'tpl-preview';
+      const img = new Image();
+      const blob = new Blob([t.svg], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+      img.src = url;
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 96;
+        const pctx = c.getContext('2d');
+        pctx.drawImage(img, 0, 0, 128, 96);
+        prev.appendChild(c);
+        URL.revokeObjectURL(url);
+      };
+      const label = document.createElement('div');
+      label.className = 'tpl-label';
+      label.textContent = t.name;
+      wrapper.appendChild(prev);
+      wrapper.appendChild(label);
+      wrapper.addEventListener('click', () => {
+        selectedTemplateId = t.id;
+        document.querySelectorAll('.template-item').forEach(it => it.classList.remove('selected'));
+        wrapper.classList.add('selected');
+        updateButtonsState();
+      });
+      templatesDiv.appendChild(wrapper);
+    });
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => { const f = e.target.files[0]; if (f) loadImageFile(f); });
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+    dropzone.addEventListener('dragleave', e => { dropzone.classList.remove('drag'); });
+    dropzone.addEventListener('drop', e => { e.preventDefault(); dropzone.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) loadImageFile(f); });
+
+    function loadImageFile(file) {
+      if (!file.type.startsWith('image/')) { alert('Please upload an image'); return; }
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          currentImage = img;
+          thumbImg.src = e.target.result;
+          thumbImg.style.display = 'block';
+          thumbText.style.display = 'none';
+          updateButtonsState();
+          renderToCanvas();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    applyBtn.addEventListener('click', () => {
+      if (!currentImage || !selectedTemplateId) { alert('Upload an image and select a frame first'); return; }
+      renderToCanvas();
+      downloadBtn.disabled = false;
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const data = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = data;
+      a.download = 'image-with-frame.png';
+      a.click();
+    });
+
+    function renderToCanvas() {
+      if (!currentImage) return;
+      const max = 1280;
+      let iw = currentImage.width, ih = currentImage.height;
+      let scale = Math.min(max / iw, max / ih, 1);
+      const w = Math.round(iw * scale);
+      const h = Math.round(ih * scale);
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(currentImage, 0, 0, w, h);
+
+      const template = SVG_TEMPLATES.find(t => t.id === selectedTemplateId);
+      if (template) {
+        const img = new Image();
+        const blob = new Blob([template.svg], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, w, h); // stretched to full canvas
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
+      fitCanvasToViewport();
+    }
+
+    function fitCanvasToViewport() {
+      const maxDisplayWidth = Math.min(document.querySelector('.stage').clientWidth - 20, 720);
+      canvas.style.width = (canvas.width > maxDisplayWidth) ? maxDisplayWidth + 'px' : '100%';
+    }
+
+    function updateButtonsState() {
+      applyBtn.disabled = !(currentImage && selectedTemplateId);
+      downloadBtn.disabled = !currentImage;
+    }
+
+    window.addEventListener('resize', fitCanvasToViewport);
+  </script>
+</body>
+</html>
+
